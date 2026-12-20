@@ -1,0 +1,81 @@
+import AppKit
+import XCTest
+@testable import Yonder
+
+/// The settings path end to end, in this test process's own defaults:
+/// the window's fields show the timings, and a change reaches the schedule
+/// at once.
+@MainActor
+final class LiveSettingsTests: XCTestCase {
+    override func setUp() {
+        _ = NSApplication.shared
+        clear()
+        Timings.register()
+    }
+
+    override func tearDown() {
+        clear()
+    }
+
+    private func clear() {
+        for key in Timings.standard.keys { UserDefaults.standard.removeObject(forKey: key) }
+    }
+
+    /// Lets notifications and bindings catch up.
+    private func settle() {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+    }
+
+    func testANewPaceAppliesAtOnceAndStartsAFreshStretch() {
+        let breaks = BreakController()
+        breaks.start()
+        XCTAssertEqual(breaks.nextBreakIn, 20 * 60, accuracy: 2)
+        UserDefaults.standard.set(25, forKey: Timings.everyKey)
+        settle()
+        XCTAssertEqual(breaks.nextBreakIn, 25 * 60, accuracy: 2)
+        UserDefaults.standard.set(30, forKey: Timings.lengthKey)
+        settle()
+        XCTAssertEqual(breaks.breakLength, 30)
+    }
+
+    func testTheWindowShowsTheTimingsAndFollowsChanges() throws {
+        let controller = SettingsWindowController()
+        let content = try XCTUnwrap(controller.window?.contentView)
+        settle()
+        XCTAssertEqual(fields(in: content).map(\.stringValue), ["20", "15", "5"])
+
+        UserDefaults.standard.set(45, forKey: Timings.everyKey)
+        settle()
+        XCTAssertEqual(fields(in: content).first?.stringValue, "45")
+
+        // A stepper click, through the stepper's own action, moves it one
+        // step (performClick happens to press the down arrow).
+        let stepper = try XCTUnwrap(steppers(in: content).first)
+        stepper.performClick(nil)
+        settle()
+        XCTAssertEqual(abs(UserDefaults.standard.integer(forKey: Timings.everyKey) - 45), 1)
+
+        // A picture of the window's contents, when asked for (for the README
+        // or a look): YONDER_TEST_SNAPSHOT=<file.png> swift test
+        if let path = ProcessInfo.processInfo.environment["YONDER_TEST_SNAPSHOT"] {
+            clear()
+            settle()
+            content.layoutSubtreeIfNeeded()
+            let rep = try XCTUnwrap(content.bitmapImageRepForCachingDisplay(in: content.bounds))
+            content.cacheDisplay(in: content.bounds, to: rep)
+            try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: path))
+        }
+    }
+
+    private func fields(in view: NSView) -> [NSTextField] {
+        all(in: view).compactMap { $0 as? NSTextField }.filter { $0.formatter != nil }
+    }
+
+    private func steppers(in view: NSView) -> [NSStepper] {
+        all(in: view).compactMap { $0 as? NSStepper }
+    }
+
+    private func all(in view: NSView) -> [NSView] {
+        [view] + view.subviews.flatMap { all(in: $0) }
+    }
+}
