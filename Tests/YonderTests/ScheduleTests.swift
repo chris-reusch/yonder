@@ -57,6 +57,13 @@ final class ScheduleTests: XCTestCase {
         XCTAssertTrue(s.isDue(now: 1300, idle: 0))
     }
 
+    func testAClockSetBackDoesntPutTheBreakOff() {
+        var s = Schedule(every: 1200, awayAfter: 300, now: 10_000)
+        XCTAssertFalse(s.isDue(now: 6_400, idle: 0)) // an hour back
+        XCTAssertFalse(s.isDue(now: 7_599, idle: 0))
+        XCTAssertTrue(s.isDue(now: 7_600, idle: 0))
+    }
+
     func testRemaining() {
         let s = schedule()
         XCTAssertEqual(s.remaining(at: 0), 1200)

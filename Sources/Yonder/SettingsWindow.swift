@@ -94,7 +94,29 @@ final class SettingsWindowController: NSWindowController {
 /// Closes on Esc or ⌘W (an app that lives in the menu bar has no menu
 /// with Close in it).
 final class SettingsWindow: NSWindow {
+    /// The field being typed in, if any.
+    private var edited: NSTextField? {
+        guard let editor = firstResponder as? NSTextView, editor.isFieldEditor else { return nil }
+        return editor.delegate as? NSTextField
+    }
+
+    /// A number that's typed but not confirmed counts when the window closes,
+    /// if it's one that can be used. Left in the field, it would be there the
+    /// next time, looking as if it did.
+    override func close() {
+        if let field = edited, let typed = field.currentEditor()?.string {
+            if field.formatter?.getObjectValue(nil, for: typed, errorDescription: nil) == true {
+                makeFirstResponder(nil)
+            } else {
+                field.abortEditing()
+            }
+        }
+        super.close()
+    }
+
+    /// Esc: drops what's being typed, and closes.
     override func cancelOperation(_ sender: Any?) {
+        edited?.abortEditing()
         close()
     }
 
@@ -108,7 +130,7 @@ final class SettingsWindow: NSWindow {
     }
 
     @objc func restoreDefaults() {
-        makeFirstResponder(nil) // ends an edit in progress, so it doesn't come back
+        edited?.abortEditing() // so what's being typed doesn't come back
         for key in Timings.standard.keys {
             UserDefaults.standard.removeObject(forKey: key)
         }

@@ -48,6 +48,9 @@ struct Schedule {
     /// Whether a break is due. Keeps the books as well: paused time and time
     /// away don't count, and a pause that has run out ends here.
     mutating func isDue(now: TimeInterval, idle: TimeInterval) -> Bool {
+        // The clock was set back: count on from here, or the next break would
+        // be that much later.
+        if now < since { since = now }
         if let pausedUntil {
             if now < pausedUntil {
                 since = now

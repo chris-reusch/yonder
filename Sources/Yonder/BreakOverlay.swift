@@ -207,6 +207,9 @@ final class BreakView: NSView {
         skip.bezelStyle = .push
         skip.controlSize = .large
         skip.keyEquivalent = "\u{1b}"
+        // With keyboard navigation on (System Settings ▸ Keyboard), it would
+        // get the keyboard, and the next space you type would press it.
+        skip.refusesFirstResponder = true
 
         let stack = NSStackView(views: [dial, title, subtitle, skip])
         stack.orientation = .vertical

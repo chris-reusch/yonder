@@ -67,6 +67,46 @@ final class LiveSettingsTests: XCTestCase {
         }
     }
 
+    /// Types into a field, as if from the keyboard, without Return or Tab.
+    private func type(_ text: String, into field: NSTextField, in window: NSWindow) throws {
+        XCTAssertTrue(window.makeFirstResponder(field))
+        let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
+        editor.selectAll(nil)
+        editor.insertText(text, replacementRange: editor.selectedRange())
+    }
+
+    func testANumberTypedCountsWhenTheWindowCloses() throws {
+        let window = try XCTUnwrap(SettingsWindowController().window)
+        let field = try XCTUnwrap(fields(in: XCTUnwrap(window.contentView)).first)
+        let every = { UserDefaults.standard.integer(forKey: Timings.everyKey) }
+
+        try type("30", into: field, in: window)
+        window.close()
+        settle()
+        XCTAssertEqual(every(), 30, "closed with ⌘W or the red button")
+
+        // Esc is for never mind.
+        try type("40", into: field, in: window)
+        window.cancelOperation(nil)
+        settle()
+        XCTAssertEqual(every(), 30)
+        XCTAssertEqual(field.stringValue, "30", "it shows what counts when it opens again")
+
+        // One that can't be used doesn't keep the window open or stay in it.
+        try type("500", into: field, in: window)
+        window.close()
+        settle()
+        XCTAssertFalse(window.isVisible)
+        XCTAssertEqual(every(), 30)
+        XCTAssertEqual(field.stringValue, "30")
+
+        try type("500", into: field, in: window)
+        (window as? SettingsWindow)?.restoreDefaults()
+        settle()
+        XCTAssertEqual(every(), 20)
+        XCTAssertEqual(field.stringValue, "20")
+    }
+
     private func fields(in view: NSView) -> [NSTextField] {
         all(in: view).compactMap { $0 as? NSTextField }.filter { $0.formatter != nil }
     }
