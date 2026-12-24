@@ -1,8 +1,9 @@
 import AppKit
 
-/// Settings: how often a break comes, how long it lasts, and how long away
-/// from the keyboard and mouse counts as a rest. The fields are bound to the
-/// defaults, so a change applies at once; there's nothing to save.
+/// Settings: how often a break comes, how long it lasts, how long away from
+/// the keyboard and mouse counts as a rest, and whether a chime ends a
+/// break. The controls are bound to the defaults, so a change applies at
+/// once; there's nothing to save.
 @MainActor
 final class SettingsWindowController: NSWindowController {
     convenience init() {
@@ -37,7 +38,9 @@ final class SettingsWindowController: NSWindowController {
             row("Break every", Timings.everyKey, Timings.everyRange, step: 1, unit: "minutes"),
             row("Look away for", Timings.lengthKey, Timings.lengthRange, step: 5, unit: "seconds"),
             row("Start over after", Timings.awayKey, Timings.awayRange, step: 1, unit: "minutes away"),
+            [NSTextField(labelWithString: "When a break ends"), chimeBox(), NSGridCell.emptyContentView],
         ])
+        grid.mergeCells(inHorizontalRange: NSRange(location: 1, length: 2), verticalRange: NSRange(location: 3, length: 1))
         grid.rowSpacing = 10
         grid.columnSpacing = 8
         grid.column(at: 0).xPlacement = .trailing
@@ -48,7 +51,7 @@ final class SettingsWindowController: NSWindowController {
             + "the next break is a full stretch away. Changes apply at once.")
         note.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         note.textColor = .secondaryLabelColor
-        note.preferredMaxLayoutWidth = 330
+        note.preferredMaxLayoutWidth = grid.fittingSize.width
 
         let restore = NSButton(title: "Restore Defaults", target: nil, action: #selector(SettingsWindow.restoreDefaults))
         restore.bezelStyle = .push
@@ -58,7 +61,15 @@ final class SettingsWindowController: NSWindowController {
         stack.alignment = .leading
         stack.spacing = 16
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 24, bottom: 20, right: 24)
+        note.widthAnchor.constraint(equalTo: grid.widthAnchor).isActive = true // lines up with the rows above
         return stack
+    }
+
+    private static func chimeBox() -> NSButton {
+        let box = NSButton(checkboxWithTitle: "Play a chime", target: nil, action: nil)
+        box.setAccessibilityLabel("Play a chime when a break ends")
+        box.bind(.value, to: NSUserDefaultsController.shared, withKeyPath: "values.\(Timings.chimeKey)", options: nil)
+        return box
     }
 
     /// A label, a number field and a stepper bound to `key`, and the unit.
@@ -131,7 +142,7 @@ final class SettingsWindow: NSWindow {
 
     @objc func restoreDefaults() {
         edited?.abortEditing() // so what's being typed doesn't come back
-        for key in Timings.standard.keys {
+        for key in Timings.keys {
             UserDefaults.standard.removeObject(forKey: key)
         }
     }

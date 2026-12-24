@@ -7,6 +7,8 @@ import AppKit
 final class BreakController: NSObject {
     /// How long a break lasts; the timings come from Settings (`Timings`).
     private(set) var breakLength: TimeInterval
+    /// Whether a chime sounds when a break ends.
+    private(set) var chime: Bool
     /// How often the schedule is checked; a break starts up to this late.
     private let checkEvery: TimeInterval
     private var schedule: Schedule
@@ -34,6 +36,7 @@ final class BreakController: NSObject {
         #endif
         let timings = Timings()
         breakLength = devLength ?? timings.length
+        chime = timings.chime
         checkEvery = devEvery == nil ? 5 : 0.5
         schedule = Schedule(every: devEvery ?? timings.every, awayAfter: devAway ?? timings.awayAfter, now: Self.now)
         super.init()
@@ -50,7 +53,8 @@ final class BreakController: NSObject {
         }
         schedule.awayAfter = devAway ?? timings.awayAfter
         breakLength = devLength ?? timings.length
-        Log.write("timings: a \(Int(breakLength)) s break every \(Int(schedule.every)) s, away after \(Int(schedule.awayAfter)) s")
+        chime = timings.chime
+        Log.write("timings: a \(Int(breakLength)) s break every \(Int(schedule.every)) s, away after \(Int(schedule.awayAfter)) s, chime \(chime ? "on" : "off")")
         onChange?()
     }
 
@@ -114,7 +118,7 @@ final class BreakController: NSObject {
     /// Starts a break now (the menu can, even while breaks are paused).
     func takeBreak() {
         guard overlay == nil else { return }
-        let overlay = BreakOverlay(length: breakLength)
+        let overlay = BreakOverlay(length: breakLength, chime: chime)
         overlay.onEnd = { [weak self] completed in
             guard let self else { return }
             self.overlay = nil

@@ -18,7 +18,7 @@ final class LiveSettingsTests: XCTestCase {
     }
 
     private func clear() {
-        for key in Timings.standard.keys { UserDefaults.standard.removeObject(forKey: key) }
+        for key in Timings.keys { UserDefaults.standard.removeObject(forKey: key) }
     }
 
     /// Lets notifications and bindings catch up.
@@ -65,6 +65,38 @@ final class LiveSettingsTests: XCTestCase {
             content.cacheDisplay(in: content.bounds, to: rep)
             try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: path))
         }
+    }
+
+    func testTheChimeIsOffAndTheCheckboxTurnsItOn() throws {
+        let breaks = BreakController()
+        breaks.start()
+        let window = try XCTUnwrap(SettingsWindowController().window)
+        let box = try XCTUnwrap(all(in: XCTUnwrap(window.contentView))
+            .compactMap { $0 as? NSButton }.first { $0.title == "Play a chime" })
+        settle()
+        XCTAssertEqual(box.state, .off)
+        XCTAssertFalse(breaks.chime)
+
+        box.performClick(nil)
+        settle()
+        XCTAssertTrue(UserDefaults.standard.bool(forKey: Timings.chimeKey))
+        XCTAssertTrue(breaks.chime)
+
+        (window as? SettingsWindow)?.restoreDefaults()
+        settle()
+        XCTAssertEqual(box.state, .off)
+        XCTAssertFalse(breaks.chime)
+    }
+
+    /// A break doesn't tell you to wait for a chime that won't come.
+    func testTheCoverSpeaksOfTheChimeOnlyWhenItIsOn() {
+        func text(chime: Bool) -> String {
+            let view = BreakView(frame: NSRect(x: 0, y: 0, width: 800, height: 600), length: 15, chime: chime)
+            return all(in: view).compactMap { ($0 as? NSTextField)?.stringValue }.joined(separator: " ")
+        }
+        XCTAssertTrue(text(chime: true).contains("until you hear the chime."))
+        XCTAssertTrue(text(chime: false).contains("until your screen comes back."))
+        XCTAssertFalse(text(chime: false).contains("chime"))
     }
 
     /// Types into a field, as if from the keyboard, without Return or Tab.

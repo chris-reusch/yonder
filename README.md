@@ -3,10 +3,10 @@
 # Yonder
 
 A break reminder for your eyes. Every 20 minutes, Yonder covers the
-screen for 15 seconds and asks you to look at something far away; a soft
-chime tells you when to look back. That's the heart of the 20-20-20 rule,
-and all Yonder does. A small alternative to LookAway, written in Swift and
-AppKit with no dependencies.
+screen for 15 seconds and asks you to look at something far away; then
+your screen comes back, with a soft chime if you turn it on. That's the
+heart of the 20-20-20 rule, and all Yonder does. A small alternative to
+LookAway, written in Swift and AppKit with no dependencies.
 
 ![Yonder's break: a countdown ring and "Look away" over a blurred screen](docs/images/break.jpg)
 
@@ -63,15 +63,16 @@ never sees what's on your screen.
 Yonder doesn't collect or send anything. There's no telemetry, no
 analytics and no crash reporting, and it never connects to the internet:
 it contains no networking code at all. It doesn't log what you do. The
-only things it stores are your timings from Settings and that Open at
-Login has been set up, in `~/Library/Preferences/app.yonder.breaks.plist`.
+only things it stores are your choices in Settings and that Open at Login
+has been set up, in `~/Library/Preferences/app.yonder.breaks.plist`.
 
 ## What it does
 
 - **A 15-second break every 20 minutes of screen time.** Every display
   gets a cover: your screen, blurred and dimmed, with a countdown ring,
-  "Look away", and Skip. When the 15 seconds are up, a chime sounds and
-  the cover fades away. **Skip** (or **Esc**) ends a break early.
+  "Look away", and Skip. When the 15 seconds are up, the cover fades
+  away, without a sound unless you turn on the chime in Settings.
+  **Skip** (or **Esc**) ends a break early, always without one.
 - **Your app keeps its place.** A break doesn't switch apps or windows.
   While it's up, the keyboard is held, so typing pauses with your eyes;
   afterwards it goes back to the window you were in.
@@ -83,9 +84,10 @@ Login has been set up, in `~/Library/Preferences/app.yonder.breaks.plist`.
 - **Settings** (in the menu, or ⌘, while it's open) sets the timings:
   how often a break comes (1 to 240 minutes, 20 at first), how long it
   lasts (5 to 300 seconds, 15 at first), and how long without the
-  keyboard or mouse counts as away (1 to 120 minutes, 5 at first).
-  Changes apply at once; a new pace starts the count over. Restore
-  Defaults goes back to 20 minutes, 15 seconds and 5 minutes.
+  keyboard or mouse counts as away (1 to 120 minutes, 5 at first). It
+  also has the chime for when a break ends, off at first. Changes apply
+  at once; a new pace starts the count over. Restore Defaults goes back
+  to 20 minutes, 15 seconds, 5 minutes and no chime.
 - **The menu-bar eye** shows how long until the next break, and has Take
   a Break Now, Pause for an Hour (the eye closes until then, or until
   Resume Breaks), Settings, Open at Login and Quit. The first launch from
@@ -123,8 +125,8 @@ identity in your keychain, or ad hoc if there is none;
 | `Schedule.swift` | When the next break is due: screen time since the last break or time away, and pauses. Bookkeeping only, tested in `Tests/` |
 | `BreakController.swift` | Checks the schedule every 5 s; time away (idle input, a locked screen, sleeping displays, wake from sleep) starts the count over |
 | `BreakOverlay.swift` | The covers: non-activating panels above everything, on every display and Space; the countdown, Skip and Esc |
-| `Timings.swift` | The timings from Settings, read from the defaults and kept within their ranges |
-| `SettingsWindow.swift` | The Settings window: number fields and steppers bound to the defaults |
+| `Timings.swift` | What's chosen in Settings, read from the defaults: the timings, kept within their ranges, and the chime |
+| `SettingsWindow.swift` | The Settings window: number fields, steppers and a checkbox bound to the defaults |
 | `AppDelegate.swift` | The menu-bar eye and its menu, Open at Login |
 
 ### Testing without waiting 20 minutes
@@ -138,7 +140,7 @@ under every window, silent and without the keyboard;
 your screen; `YONDER_DEV_SETTINGS` opens Settings at launch.
 
 ```sh
-scripts/break-test.sh             # a 4 s break every 3 s, checked from the log
+scripts/break-test.sh             # a 4 s break every 3 s, with and without the chime
 scripts/break-test.sh break.png   # ... and a picture of a cover
 ```
 
@@ -148,7 +150,7 @@ counts you as away and no break comes.
 ## Not yet
 
 - Pausing by itself during calls, videos and screen sharing.
-- A choice of sound, or none.
+- A choice of sounds for the chime.
 - A warning a few seconds before a break, with a way to put it off.
 
 ## License

@@ -9,6 +9,8 @@ import QuartzCore
 @MainActor
 final class BreakOverlay {
     let length: TimeInterval
+    /// A chime sounds when the break has run its course.
+    let chime: Bool
     /// Called once when the break ends: true if it ran its full length.
     var onEnd: ((Bool) -> Void)?
 
@@ -26,14 +28,15 @@ final class BreakOverlay {
     private static let behind = false
     #endif
 
-    init(length: TimeInterval) {
+    init(length: TimeInterval, chime: Bool) {
         self.length = length
+        self.chime = chime
     }
 
     func show() {
         startedAt = ProcessInfo.processInfo.systemUptime
         for screen in NSScreen.screens {
-            let panel = BreakPanel(screen: screen, length: length, behind: Self.behind)
+            let panel = BreakPanel(screen: screen, length: length, chime: chime, behind: Self.behind)
             panel.onSkip = { [weak self] in self?.end(completed: false) }
             panel.alphaValue = 0
             panel.orderFrontRegardless()
@@ -66,14 +69,16 @@ final class BreakOverlay {
         for panel in panels { panel.secondsLeft = Int(left.rounded(.up)) }
     }
 
-    /// Ends the break. `completed`: it ran its course, and a chime says you
-    /// can look back. False when it was skipped or cut short.
+    /// Ends the break. `completed`: it ran its course, and the chime (if
+    /// it's on) says you can look back. False when it was skipped or cut
+    /// short.
     func end(completed: Bool) {
         guard !ended else { return }
         ended = true
         ticker?.invalidate()
-        if completed && !Self.behind {
-            NSSound(named: "Glass")?.play()
+        if completed && chime {
+            Log.write("chime")
+            if !Self.behind { NSSound(named: "Glass")?.play() }
         }
         // Clicks go through at once, while the covers fade out.
         for panel in panels { panel.ignoresMouseEvents = true }
@@ -105,8 +110,8 @@ final class BreakPanel: NSPanel {
     }
     private let breakView: BreakView
 
-    init(screen: NSScreen, length: TimeInterval, behind: Bool) {
-        breakView = BreakView(frame: NSRect(origin: .zero, size: screen.frame.size), length: length)
+    init(screen: NSScreen, length: TimeInterval, chime: Bool, behind: Bool) {
+        breakView = BreakView(frame: NSRect(origin: .zero, size: screen.frame.size), length: length, chime: chime)
         super.init(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
         setFrame(screen.frame, display: false)
@@ -154,7 +159,7 @@ final class BreakView: NSView {
     private let countLabel = NSTextField(labelWithString: "")
     private let ring = CAShapeLayer()
 
-    init(frame: NSRect, length: TimeInterval) {
+    init(frame: NSRect, length: TimeInterval, chime: Bool) {
         super.init(frame: frame)
         appearance = NSAppearance(named: .darkAqua)
         addSubview(Self.backdrop(frame: bounds))
@@ -198,7 +203,8 @@ final class BreakView: NSView {
         let title = NSTextField(labelWithString: "Look away")
         title.font = Self.rounded(NSFont.systemFont(ofSize: 42, weight: .semibold))
         title.textColor = .white
-        let subtitle = NSTextField(labelWithString: "Rest your eyes on something far away until you hear the chime.")
+        let subtitle = NSTextField(labelWithString: "Rest your eyes on something far away until "
+            + (chime ? "you hear the chime." : "your screen comes back."))
         subtitle.font = NSFont.systemFont(ofSize: 17)
         subtitle.textColor = NSColor(white: 1, alpha: 0.75)
         subtitle.alignment = .center

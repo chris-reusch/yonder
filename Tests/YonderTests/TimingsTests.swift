@@ -45,6 +45,13 @@ final class TimingsTests: XCTestCase {
         XCTAssertEqual(t.awayAfter, 60)
     }
 
+    func testTheChimeIsOffUntilTurnedOn() {
+        Timings.register(in: defaults)
+        XCTAssertFalse(Timings(defaults).chime)
+        defaults.set(true, forKey: Timings.chimeKey)
+        XCTAssertTrue(Timings(defaults).chime)
+    }
+
     func testSomethingThatIsntANumberIsIgnored() {
         defaults.set("soon", forKey: Timings.everyKey)
         XCTAssertEqual(Timings(defaults).every, 20 * 60)
@@ -52,12 +59,13 @@ final class TimingsTests: XCTestCase {
 }
 
 private extension Timings {
-    /// 20 minutes, 15 seconds, 5 minutes.
+    /// 20 minutes, 15 seconds, 5 minutes, no chime.
     static var standardValues: Timings {
         var t = Timings(UserDefaults(suiteName: "yonder-tests-empty-\(UUID().uuidString)")!)
         t.every = 20 * 60
         t.length = 15
         t.awayAfter = 5 * 60
+        t.chime = false
         return t
     }
 }
